@@ -1,0 +1,12 @@
+[/Script/EngineSettings.GameMapsSettings]
+GameDefaultMap=@DEFAULT_MAP@
+EditorStartupMap=@DEFAULT_MAP@
+
+; Shader Model 6 is what Nanite and Virtual Shadow Maps need, so prove that path now.
+[/Script/MacTargetPlatform.MacTargetSettings]
+-TargetedRHIs=SF_METAL_SM5
++TargetedRHIs=SF_METAL_SM6
+
+; Leaves this many CPU threads without a shader worker, to protect 16 GB of memory.
+[DevOptions.Shaders]
+NumUnusedShaderCompilingThreads=@UNUSED_SHADER_THREADS@
