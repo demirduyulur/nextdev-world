@@ -7,14 +7,14 @@
 #   --engine   Unreal Engine folder (default: the newest one found)
 #   --out      where to create the new folder (default: ~/UnrealProjects)
 #   --jobs     parallel compile and shader jobs (default: 1.5 GB each, 6 GB left for macOS)
-#   --configs  what to package (default: Development, plus Test, or Shipping if the engine can't do Test)
+#   --configs  what to package (default: both. Shipping is what we measure, Development is for Unreal Insights)
 set -u
 if [ "$(uname -s)" != Darwin ]; then echo "Run this on the Mac you build and play on."; exit 2; fi
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/common.sh"
 die() { echo; echo "STOPPED: $1"; if [ -n "${2:-}" ]; then echo "$2"; fi; exit 1; }
 
-engine='' out="$HOME/UnrealProjects" jobs='' configs=''
+engine='' out="$HOME/UnrealProjects" jobs='' configs='Development Shipping'
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || die "$1 needs a value."
   case $1 in
@@ -39,9 +39,6 @@ case "$out/" in
   "$HOME/Desktop/"* | "$HOME/Documents/"* | "$HOME/Library/Mobile Documents/"*)
     die "$out can be synced by iCloud, which breaks code signing." "Pick another folder with --out." ;;
 esac
-if [ -z "$configs" ]; then
-  if engine_has_config "$engine" Test; then configs="Development Test"; else configs="Development Shipping"; fi
-fi
 for c in $configs; do engine_has_config "$engine" "$c" || die "This engine can't package $c for Mac."; done
 
 cpus=$(sysctl -n hw.physicalcpu)
@@ -103,6 +100,7 @@ explain() { # log file: turn a known failure into plain words
   elif grep -q 'with this engine distribution' "$1"; then echo "This launcher engine can't build that configuration."
   elif grep -q 'detritus not allowed' "$1"; then echo "Code signing choked on file attributes. Usual cause: a synced folder."
   elif grep -q 'No space left on device' "$1"; then echo "The disk is full."
+  elif grep -q 'Error: still running' "$1"; then echo "The app started but never reported 300 frames. It either hangs or ignored the -ProveToolchain option."
   else grep -aE '(error|Error):' "$1" | head -5; fi
   echo "Full log: $1"
 }

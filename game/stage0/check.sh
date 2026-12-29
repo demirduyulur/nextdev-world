@@ -13,7 +13,7 @@ EPIC_BAD_XCODE=26.4        # "not compatible with Unreal Engine"
 EPIC_MIN_MEMORY=16
 EPIC_REC_MEMORY=32
 # Epic publishes no disk figure. These are planning allowances in GB.
-ROOM_ENGINE=80 ROOM_XCODE=20 ROOM_PROJECT=70 ROOM_SOURCE_ENGINE=300
+ROOM_ENGINE=80 ROOM_XCODE=20 ROOM_PROJECT=70
 
 if [ "$(uname -s)" != Darwin ]; then echo "Run this on the Mac you build and play on."; exit 2; fi
 . "$(dirname "$0")/common.sh"
@@ -94,9 +94,7 @@ else
     fi
     if ! engine_has_config "$ue" Shipping; then
       row FIX Unreal "$v has no Mac packaging files, so the install is incomplete. Update the Epic launcher, then repair $v there." "Launchers older than 0.132.0 installed only the core components of 5.8 and 5.9."
-    elif ! engine_has_config "$ue" Test; then
-      row NOTE Unreal "$v can't make Test builds. Only an engine compiled from source can." "Shipping is the closest it has: Test is Shipping plus profiling tools."
-    else row OK Unreal "$v can make Test builds"; fi
+    else row OK Unreal "$v can package Shipping builds"; fi
   done <<LIST
 $engines
 LIST
@@ -108,11 +106,9 @@ size=$(df -Pk "$HOME" | awk 'NR == 2 { printf "%d", $2 / 1048576 }')
 need=$ROOM_PROJECT
 if [ -z "$engines" ]; then need=$((need + ROOM_ENGINE)); fi
 if [ -z "$xcode" ]; then need=$((need + ROOM_XCODE)); fi
-if [ "$free" -ge $ROOM_SOURCE_ENGINE ]; then src="Room for a source-built engine too."
-else src="Not enough for a source-built engine: builders report using 200 to 330 GB."; fi
-if [ "$free" -ge "$need" ]; then row OK Disk "$free GB free of $size GB. I plan for about $need GB more." "$src"
-elif [ "$free" -ge $((need * 2 / 3)) ]; then row NOTE Disk "$free GB free of $size GB. Tight: I plan for about $need GB more." "$src"
-else row FIX Disk "$free GB free of $size GB. Not enough: I plan for about $need GB more." "$src"; fi
+if [ "$free" -ge "$need" ]; then row OK Disk "$free GB free of $size GB. I plan for about $need GB more."
+elif [ "$free" -ge $((need * 2 / 3)) ]; then row NOTE Disk "$free GB free of $size GB. Tight: I plan for about $need GB more."
+else row FIX Disk "$free GB free of $size GB. Not enough: I plan for about $need GB more."; fi
 
 # --- Things that skew a benchmark or break the workflow
 hz=$(printf '%s\n' "$displays" | sed -n 's/.*@ *\([0-9.]*\) *Hz.*/\1/p' | sort -rn | head -1)
