@@ -1,0 +1,12 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "@ENGINE_ASSOCIATION@",
+	"Description": "Stage 0: an empty C++ project that proves the toolchain works",
+	"Modules": [
+		{
+			"Name": "ToolchainProof",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
