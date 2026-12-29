@@ -116,9 +116,13 @@ else row FIX Disk "$free GB free of $size GB. Not enough: I plan for about $need
 
 # --- Things that skew a benchmark or break the workflow
 hz=$(printf '%s\n' "$displays" | sed -n 's/.*@ *\([0-9.]*\) *Hz.*/\1/p' | sort -rn | head -1)
+width=$(printf '%s\n' "$displays" | sed -n 's/.*Resolution: *\([0-9]*\) x .*/\1/p' | sort -rn | head -1)
 if [ -z "$hz" ]; then row NOTE Display "Couldn't read the refresh rate. Look in System Settings > Displays."
 elif ver_ge "$hz" 75; then row OK Display "${hz} Hz"
 else row NOTE Display "${hz} Hz: this screen can't show 75 fps." "Benchmarks run with VSync off, so the game can still be measured."; fi
+if [ -z "$width" ]; then row NOTE Display "Couldn't read the resolution. The 4K mode needs a 3840 x 2160 screen."
+elif [ "$width" -ge 3840 ]; then row OK Display "$width pixels wide, enough for the 4K mode"
+else row NOTE Display "$width pixels wide: this screen can't show the 4K mode's extra detail."; fi
 if [ "$(pmset -g 2>/dev/null | awk '/lowpowermode/ { print $2; exit }')" = 1 ]; then
   row NOTE Power "Low Power Mode is on. Turn it off before any benchmark."
 fi

@@ -4,33 +4,42 @@ Unreal Engine 5 on a Mac mini M6 (12 CPU cores, 12 GPU cores, 16 GB). Written 29
 
 **The game:** one dense, rainy-night district of about 1 km × 1 km, on foot and in three cars, with traffic, police chases and three short missions.
 
-**The rule:** 1% lows of 75 fps or better at 1080p in a packaged build, under 8 GB of memory. If looks and frame rate conflict, frame rate wins.
+**The rule:** a packaged build under 8 GB of memory that holds these frame rates. If looks and frame rate conflict, frame rate wins.
 
-**How hard that is:** reviewers get about 55 fps from Cyberpunk 2077 at 1080p on this chip, with a low of 46.6 fps on Medium. We need lows 1.6 times higher. So we copy the mood of games like that, not how they render it: few real shadows, and glow, fog and wet reflections doing the work.
-
-## Frame budget: 13.3 ms
-
-These are design targets, not measurements. The GPU and each CPU thread run side by side, so each has to fit by itself. Planning for 10 ms leaves room for spikes.
-
-| GPU, 1280×720 upscaled to 1080p | ms | Game thread | ms |
+| Mode in the settings menu | Rendered at | 1% lows | Average |
 |---|---|---|---|
-| Buildings, cars, people | 2.6 | Traffic and pedestrians | 2.0 |
-| Lighting | 1.6 | Vehicles and physics | 1.4 |
-| Wet-road reflections, ambient occlusion | 1.4 | World streaming | 1.0 |
-| Upscaling | 1.3 | Engine overhead | 1.0 |
-| Shadows: the moon and 2 local lights | 1.2 | Animation | 0.8 |
-| Fog, rain, glass | 1.2 | Player, camera, police, missions | 0.8 |
-| Bloom, tonemapping, UI | 0.7 | UI and audio | 0.5 |
-| **Planned** | **10.0** | **Planned** | **7.5** |
-| Reserve for spikes | 3.3 | Reserve for spikes | 5.8 |
+| **1080p** (default) | 1280×720, upscaled | 75 fps or better | 90 fps or better |
+| **4K** | about 1680×945, upscaled | 40 fps or better | 50 fps or better, capped at 60 |
 
-The render thread gets 8 ms.
+Native 4K isn't realistic on this GPU. By the budget below it would run at about 17 fps.
+
+**How hard that is:** reviewers get about 55 fps from Cyberpunk 2077 at 1080p on this chip, with a low of 46.6 fps on Medium. We need lows 1.6 times higher in the 1080p mode. So we copy the mood of games like that, not how they render it: few real shadows, and glow, fog and wet reflections doing the work.
+
+## Frame budget: 13.3 ms at 1080p, 25 ms at 4K
+
+These are design targets, not measurements. The GPU and each CPU thread run side by side, so each has to fit by itself. Planning below the limit leaves room for spikes.
+
+| GPU | 1080p, ms | 4K, ms | Game thread, both modes | ms |
+|---|---|---|---|---|
+| Buildings, cars, people | 2.6 | 3.5 | Traffic and pedestrians | 2.0 |
+| Lighting | 1.6 | 2.8 | Vehicles and physics | 1.4 |
+| Wet-road reflections, ambient occlusion | 1.4 | 2.4 | World streaming | 1.0 |
+| Upscaling | 1.3 | 5.2 | Engine overhead | 1.0 |
+| Shadows: the moon and 2 local lights | 1.2 | 1.2 | Animation | 0.8 |
+| Fog, rain, glass | 1.2 | 2.1 | Player, camera, police, missions | 0.8 |
+| Bloom, tonemapping, UI | 0.7 | 2.8 | UI and audio | 0.5 |
+| **Planned** | **10.0** | **20.0** | **Planned** | **7.5** |
+| Reserve for spikes | 3.3 | 5.0 | Reserve for spikes at 1080p | 5.8 |
+
+The render thread gets 8 ms. In the 4K mode, upscaling costs more than anything else, so the upscaler test below matters most there.
 
 ## Memory budget: 8 GB
 
 | Textures | Engine, gameplay | Meshes | Render targets, shadows | Shaders, Metal | Physics, navigation | Audio, animation | **Planned** | Reserve |
 |---|---|---|---|---|---|---|---|---|
 | 1.8 | 1.4 | 0.9 | 0.7 | 0.6 | 0.4 | 0.4 | **6.2** | 1.8 |
+
+The 4K mode needs about 0.5 GB more for render targets: 6.7 planned, 1.3 in reserve.
 
 ## Tests that decide the look (Stage 2)
 
@@ -40,15 +49,15 @@ Each option runs the same benchmark route three times, and the middle 1% low cou
 |---|---|---|---|
 | Geometry and shadows | Normal LODs, cascaded shadow maps | Nanite, Virtual Shadow Maps | Epic still marks both as beta on Mac |
 | Indirect light | Reflection captures, SSR | Software Lumen | Supported on Mac |
-| Upscaling from 60, 67 and 70% | TAAU | TSR | No published Mac timings found |
+| Upscaling: 60, 67, 70% at 1080p; 40, 44, 50% at 4K | TAAU | TSR | No published Mac timings found |
 | MetalFX | Off | Community plugin | Its author calls it experimental |
 
 ## How we measure
 
 - The overlay and logger are our own C++, so they work in every packaged build. Apple's Metal HUD is the cross-check.
-- VSync and Low Power Mode off, same route, three runs, no generated frames.
+- Both modes, same route, three runs each. VSync and Low Power Mode off, no 60 fps cap, no generated frames.
 - **1% low** means the average of the slowest 1% of frames, the stricter of the two common definitions.
-- Stages follow the brief. Each one ends with a packaged build, the benchmark log, screenshots and a commit. No stage starts while 1% lows are under 75 fps.
+- Stages follow the brief. Each one ends with a packaged build, the benchmark log, screenshots and a commit. No stage starts while 1% lows are under 75 fps at 1080p or 40 fps at 4K.
 
 ## Risks, worst first
 
@@ -57,6 +66,7 @@ Each option runs the same benchmark route three times, and the middle 1% low cou
 3. **A memory leak in packaged Mac builds.** Still reported on 5.8.4, with no official fix found. One report measured 1 to 2 MB per second, or 1.8 to 3.5 GB in half an hour. Stage 1 therefore includes a 30-minute soak test. Fixing it ourselves would need the source engine.
 4. **16 GB is Epic's minimum for development.** They recommend 32. Compile and shader jobs are capped at 6.
 5. **Shader stutter.** I found no clear statement from Epic that PSO precaching works on Metal. If it doesn't, we ship a cache recorded on the benchmark route.
+6. **Uneven motion in the 4K mode.** On a fixed 60 Hz screen, anything between 40 and 60 fps looks slightly uneven. A screen with variable refresh rate avoids that.
 
 ## Stage 0
 
