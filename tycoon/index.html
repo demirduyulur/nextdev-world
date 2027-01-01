@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d9dce0">
+<title>Company Tycoon</title>
+<meta name="description" content="Start in a garage in 1984. Build gadgets, hire a team and go public.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="stat"><small id="date">Jan 1984</small><b id="name">Company</b></div>
+  <div class="stat"><small>Cash</small><b id="cash">$0</b></div>
+  <div class="stat"><small>Fans</small><b id="fans">0</b></div>
+  <div class="stat wide"><small>Worth</small><b id="worth">$0</b></div>
+  <div class="tools">
+    <button id="speed" class="gel clear" aria-label="Game speed"><span>1×</span></button>
+    <button id="sound" class="gel clear" aria-label="Sound"><span>♪</span></button>
+  </div>
+</header>
+
+<main>
+  <section class="window" aria-label="Your office">
+    <div class="title"><span class="lights" aria-hidden="true"><i style="--c:#ee5548"></i><i style="--c:#f5b32f"></i><i style="--c:#5dbb3f"></i></span><b id="place">Garage</b></div>
+    <div class="scene"><canvas id="scene"></canvas><div id="combo" aria-hidden="true"></div></div>
+    <div class="project">
+      <div class="progress"><i id="done"></i><span id="status">Nothing in the works</span></div>
+      <button id="make" class="gel"><span>Make something</span></button>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="goal" id="goal"></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="sales" aria-selected="true">Sales</button>
+      <button role="tab" data-tab="team" aria-selected="false">Team</button>
+      <button role="tab" data-tab="lab" aria-selected="false">Lab <em id="points">0</em></button>
+    </div>
+    <div class="panel" id="panel"></div>
+    <p class="news" id="news" aria-live="polite"></p>
+    <p class="foot"><button id="install" class="link" hidden>Install the game</button> <button id="restart" class="link">New game</button></p>
+  </section>
+</main>
+
+<dialog id="dialog"></dialog>
+<script src="rules.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
