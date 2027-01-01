@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const SAVE = 'company-tycoon-1', MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let s = store.get(SAVE), tab = 'sales', pace = 1, mute = !!store.get(SAVE + '-mute'), clock = 0, combo = 0, comboUntil = 0, drawn = '';
+let s = upgrade(store.get(SAVE)), tab = 'sales', pace = 1, mute = !!store.get(SAVE + '-mute'), clock = 0, combo = 0, comboUntil = 0, drawn = '';
 let bubbles = [], floats = [], confetti = [], nextBubble = 1;
 const WORDS = ['Nova', 'Comet', 'Lumen', 'Orbit', 'Echo', 'Mango', 'Bolt', 'Tempo', 'Zephyr', 'Koi', 'Atlas', 'Pico'];
 
@@ -78,29 +78,45 @@ const QUIPS = { great: ['I want three.', 'This changes my desk.', 'Take my money
 function reviewWindow(item) {
   const quips = QUIPS[item.score >= 8.5 ? 'great' : item.score >= 6.5 ? 'good' : item.score >= 4 ? 'fine' : 'bad'], from = Math.floor(Math.random() * 4);
   const critics = ['Byte Weekly', 'The Daily Gadget', 'Your neighbour'].map((who, i) => el('div', { class: 'critic' }, el('span', { class: 'score', style: `--c:${colour(item.score)}` }, String(Math.round(clamp(item.score + [-.4, .5, -.1][i], 1, 10)))), el('div', {}, el('b', {}, quips[(from + i) % 4]), el('small', { style: 'display:block' }, who))));
-  const total = el('div', { class: 'total', style: `color:${colour(item.score)}` }, item.score.toFixed(1)), tip = el('p', { class: 'tip' }, item.tip + (item.tired ? ' It also came too soon after the last one.' : ''));
+  const total = el('div', { class: 'total', style: `color:${colour(item.score)}` }, item.score.toFixed(1)), tip = el('p', { class: 'tip' }, item.tip + (item.tired ? ' It also came too soon after the last one.' : '') + (item.rival ? item.beat ? ` You beat ${item.rival}!` : ` ${item.rival} has a better one.` : ''));
   const buttons = el('div', { class: 'go' }, gel('Sell it!', close));
   show(false, el('h2', {}, item.title), el('p', {}, `${PRODUCTS[item.product].name}. The reviews are in.`), el('div', { class: 'critics' }, ...critics), total, tip, buttons);
   const wait = calm ? 0 : 420;
   critics.forEach((c, i) => setTimeout(() => { c.classList.add('in'); beep([i * 3]); }, wait * (i + 1)));
   setTimeout(() => { total.classList.add('in'); if (item.score >= 8) { beep([0, 4, 7, 12, 16], .1); party(); } else beep(item.score >= 5 ? [0, 4] : [0, -5], .14); }, wait * 4.4);
 }
-function endWindow(won) {
+function endWindow(won, raised) {
   const years = Math.max(1, Math.round(s.week / 52));
   if (won) { party(); beep([0, 4, 7, 12, 7, 12, 16], .12); }
   show(true, el('h2', {}, won ? 'You’re going public!' : 'Out of money.'),
-    el('p', {}, won ? `${s.name} is worth ${money(value(s))}. From a garage to the stock market in ${years} ${years === 1 ? 'year' : 'years'}, with ${s.history.length} products.` : `The bank closed ${s.name} after ${years} ${years === 1 ? 'year' : 'years'} and ${s.history.length} products. Every founder has one of these stories.`),
+    el('p', {}, won ? `${s.name} is worth ${money(value(s))}. From a garage to the stock market in ${years} ${years === 1 ? 'year' : 'years'}, with ${s.history.length} products. Investors gave you ${money(raised)}. Now go after your rivals!` : `The bank closed ${s.name} after ${years} ${years === 1 ? 'year' : 'years'} and ${s.history.length} products. Every founder has one of these stories.`),
     el('div', { class: 'go' }, won ? gel('Keep playing', close, 'clear') : null, gel('New company', welcome)));
 }
 
 // Panels
 const row = (name, note, ...acts) => el('div', { class: 'row' }, el('div', {}, el('b', {}, name), el('small', {}, note)), el('div', { class: 'acts' }, ...acts));
 const act = (fn, ok) => () => { if (fn()) { beep(ok || [0, 5]); save(); render(true); } };
+function line(points, up) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'polyline'), low = Math.min(...points), high = Math.max(...points);
+  svg.setAttribute('viewBox', '0 0 70 26'); svg.setAttribute('class', 'line'); svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('points', points.map((v, i) => `${(2 + i * 66 / Math.max(1, points.length - 1)).toFixed(1)},${(23 - (high > low ? (v - low) / (high - low) : .5) * 20).toFixed(1)}`).join(' '));
+  path.setAttribute('stroke', up ? '#2b9c38' : '#c6291f'); svg.append(path); return svg;
+}
 const PANELS = {
+  market() {
+    const all = [{ name: s.name, worth: value(s), chart: s.chart.length ? s.chart : [value(s)], you: true }, ...s.rivals.map((r, i) => ({ name: RIVALS[i].name, worth: price(r), chart: r.chart, r, i }))].sort((a, b) => b.worth - a.worth);
+    return [...all.map((c, place) => {
+      const old = c.chart.at(-9) ?? c.chart[0], now = c.chart.at(-1), up = now >= old, change = old ? Math.round((now / old - 1) * 100) : 0;
+      const gain = c.r?.owned ? Math.round(price(c.r) * c.r.owned / 100 - c.r.paid) : 0;
+      const note = c.you ? 'Your company' : !c.r.owned ? `A 10% slice costs ${money(slicePrice(c.r) * (1 + FEE))}` : `You own ${c.r.owned}%${runs(c.r) ? ' and run it' : ''} · ${gain < 0 ? '' : '+'}${money(gain)}`;
+      return el('div', { class: 'row firm' + (c.you ? ' you' : '') }, el('div', {}, el('b', {}, `${place + 1}. ${c.name}`), el('small', {}, `${money(c.worth)} `, el('span', { class: up ? 'up' : 'down' }, `${up ? '▲' : '▼'} ${Math.abs(change)}%`)), el('small', {}, note)), line(c.chart, up),
+        c.you ? null : el('div', { class: 'acts' }, gel('Sell', act(() => sellShares(s, c.i), [5, 0]), 'clear small', !c.r.owned), gel('Buy', () => { const before = runs(c.r); if (buyShares(s, c.i)) { beep([0, 5]); if (!before && runs(c.r)) { say(`You run ${c.name} now! It stops fighting you and pays you every week.`); beep([0, 4, 7, 12, 16], .1); party(); } save(); render(true); } }, 'small', c.r.owned >= 100 || s.cash < slicePrice(c.r) * (1 + FEE))));
+    }), el('p', { class: 'hint' }, 'Buy low, sell high. Own more than half of a rival and it works for you.')];
+  },
   sales() {
     const list = [...s.selling].reverse();
     const rows = list.map(p => el('div', { class: 'row' }, el('div', {}, el('b', {}, p.title), el('small', {}, `${money(p.earned)} earned · ${count(p.sold)} sold`)), el('span', { class: 'score', style: `--c:${colour(p.score)}` }, p.score.toFixed(1))));
-    return [row('This week', `${money(s.recent.at(-1) || 0)} in, ${money(costs(s))} out`), ...(rows.length ? rows : [el('p', { class: 'empty' }, 'Nothing in the shops. Make something people want!')])];
+    return [row('This week', `${money((s.recent.at(-1) || 0) + (s.dividend || 0))} in, ${money(costs(s))} out`), ...(rows.length ? rows : [el('p', { class: 'empty' }, 'Nothing in the shops. Make something people want!')])];
   },
   team() {
     const full = staff(s) >= OFFICES[s.office].seats, next = OFFICES[s.office + 1];
@@ -123,11 +139,15 @@ function render(force) {
   const goal = GOALS[s.goal], prize = goal && (goal.cash ? money(goal.cash) : goal.research ? goal.research + ' lab points' : 'the big one');
   $('goal').replaceChildren(el('small', {}, goal ? `Goal ${s.goal + 1} · wins ${prize}` + (goal.text.startsWith('Be worth') ? ` · now ${money(value(s))}` : '') : 'All goals done'), el('b', {}, goal ? goal.text : 'You did everything. Now just have fun.'));
   const stamp = JSON.stringify([tab, s.team, s.office, Math.floor(s.research), s.unlocked, s.perks, s.week, money(s.cash)]);
-  if (force || stamp !== drawn) {                                   // keep the keyboard focus while the numbers move
+  if (force || (stamp !== drawn && !holding)) {                                   // keep the keyboard focus while the numbers move
     const at = [...$('panel').querySelectorAll('button')].indexOf(document.activeElement);
     $('panel').replaceChildren(...PANELS[tab]()); drawn = stamp; if (at >= 0) $('panel').querySelectorAll('button')[at]?.focus({ preventScroll: true });
   }
 }
+// Don't swap a button away while a finger is on it
+let holding = false;
+$('panel').addEventListener('pointerdown', () => { holding = true; });
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(() => { holding = false; }));
 function say(text) { $('news').textContent = text; }
 function save() { if (s) store.set(SAVE, s); }
 
@@ -136,8 +156,11 @@ function tick() {
   for (const note of week(s)) {
     if (note.type === 'launch') { bubbles = []; combo = 0; reviewWindow(note.item); }
     if (note.type === 'trend') say(`Everybody wants a ${PRODUCTS[s.trend.hot].name.toLowerCase()} right now.` + (s.trend.cold ? ` Nobody talks about the ${PRODUCTS[s.trend.cold].name.toLowerCase()}.` : ''));
+    if (note.type === 'rival') { const who = RIVALS[note.rival].name, what = PRODUCTS[note.id].name.toLowerCase(); say(`${who} launched a ${what}. Reviews: ${note.score.toFixed(1)}.` + (note.hurt ? ' It’s better than yours, so your sales dropped!' : '')); if (note.hurt) beep([0, -3], .12); }
+    if (note.type === 'crash') { say('The stock market crashed! Shares are cheap today.'); beep([0, -4, -9], .14); }
+    if (note.type === 'boom') { say('The stock market is booming! A good time to sell.'); beep([0, 4, 9], .1); }
     if (note.type === 'over') endWindow(false);
-    if (note.type === 'won') endWindow(true);
+    if (note.type === 'won') endWindow(true, note.raised);
   }
   const earned = s.recent.at(-1); if (earned) floats.push({ x: .5 + (Math.random() - .5) * .4, y: .45, text: '+' + money(earned), life: 1 });
   for (let goal; (goal = checkGoal(s));) { say(`Goal reached: ${goal.text}!`); beep([7, 12, 16], .08); $('goal').classList.remove('hit'); void $('goal').offsetWidth; $('goal').classList.add('hit'); }
